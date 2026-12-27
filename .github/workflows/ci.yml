@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: extractions/setup-just@v4
+        with:
+          just-version: "1.59.0"
+      - name: Install build tools
+        run: |
+          rustup target add wasm32-unknown-unknown
+          rustup component add clippy rustfmt
+          version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"$/\1/p' Cargo.toml)
+          cargo install wasm-bindgen-cli --version "$version" --locked
+          chromedriver --version
+      - name: Download reference Xray release
+        run: |
+          version=$(cat xray-version.txt)
+          curl -fsSL "https://github.com/XTLS/Xray-core/releases/download/$version/Xray-linux-64.zip" -o "$RUNNER_TEMP/xray.zip"
+          echo "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  $RUNNER_TEMP/xray.zip" | sha256sum -c -
+          unzip "$RUNNER_TEMP/xray.zip" xray geoip.dat -d "$RUNNER_TEMP/reference"
+      - name: Build, check and compare with Xray
+        timeout-minutes: 10
+        run: CHROMEDRIVER="$(command -v chromedriver)" XRAY_BIN="$RUNNER_TEMP/reference/xray" just check test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gowave-checker
+          path: dist/
+          if-no-files-found: error

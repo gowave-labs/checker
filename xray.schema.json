@@ -1,0 +1,2676 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "Adapted from XTLS/Xray-docs-next by its contributors (https://github.com/XTLS/Xray-docs-next), CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/. Edited for Xray-core 26.11.9.",
+  "$ref": "#/definitions/Config",
+  "definitions": {
+    "Config": {
+      "properties": {
+        "env": {
+          "type": "object"
+        },
+        "log": {
+          "description": "Настройка журнала, управляющая способом вывода журналов Xray.",
+          "$ref": "#/definitions/LogObject"
+        },
+        "api": {
+          "description": "Предоставляет API-интерфейсы для удаленного вызова.",
+          "$ref": "#/definitions/ApiObject"
+        },
+        "dns": {
+          "description": "Встроенный DNS-сервер. Если этот параметр не настроен, используются системные настройки DNS.",
+          "$ref": "#/definitions/DnsObject"
+        },
+        "routing": {
+          "description": "Функция маршрутизации. Позволяет настроить правила для разделения трафика и отправки его через разные исходящие подключения.",
+          "$ref": "#/definitions/RoutingObject"
+        },
+        "policy": {
+          "description": "Локальная политика, позволяющая настроить разные уровни пользователей и соответствующие им политики.",
+          "$ref": "#/definitions/PolicyObject"
+        },
+        "inbounds": {
+          "description": "Массив, каждый элемент которого представляет собой конфигурацию входящего подключения.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/InboundObject"
+          }
+        },
+        "outbounds": {
+          "description": "Массив, каждый элемент которого представляет собой конфигурацию исходящего подключения.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/OutboundObject"
+          }
+        },
+        "stats": {
+          "description": "Используется для настройки сбора статистики трафика.",
+          "$ref": "#/definitions/StatsObject"
+        },
+        "fakedns": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/FakeDNSObject"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/FakeDNSObject"
+              }
+            }
+          ]
+        },
+        "metrics": {
+          "$ref": "#/definitions/MetricsObject"
+        },
+        "observatory": {
+          "description": "Мониторинг фоновых подключений. Обнаружение состояния подключения исходящего прокси.",
+          "$ref": "#/definitions/ObservatoryObject"
+        },
+        "burstObservatory": {
+          "description": "Мониторинг параллельных подключений. Обнаружение состояния подключения исходящего прокси.",
+          "$ref": "#/definitions/BurstObservatoryObject"
+        },
+        "geodata": {
+          "$ref": "#/definitions/GeodataObject"
+        },
+        "reverse": {
+          "$ref": "#/definitions/ReverseObject"
+        },
+        "version": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "LogObject": {
+      "description": "LogObject соответствует полю `log` в конфигурационном файле.\n\n```json\n{\n  \"log\": {\n    \"access\": \"путь/к/файлу\",\n    \"error\": \"путь/к/файлу\",\n    \"logLevel\": \"warning\",\n    \"dnsLog\": false,\n    \"maskAddress\": \"\"\n  }\n}\n```",
+      "properties": {
+        "access": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "logLevel": {
+          "$ref": "#/definitions/LogLevel"
+        },
+        "dnsLog": {
+          "type": "boolean"
+        },
+        "maskAddress": {
+          "enum": ["quarter", "half", "full"]
+        },
+        "loglevel": {
+          "$ref": "#/definitions/LogLevel"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ApiObject": {
+      "properties": {
+        "tag": {
+          "description": "Тег исходящего подключения.",
+          "type": "string"
+        },
+        "listen": {
+          "description": "IP-адрес и порт, на котором прослушивает API-сервер. Это необязательный параметр.\n\nЕсли этот параметр опущен, необходимо добавить настройки inbounds и routing, как показано в примере в разделе [Связанные настройки](#связанные-настроики).",
+          "type": "string"
+        },
+        "services": {
+          "description": "Список включенных API.  \nДоступные значения см. в разделе [Список API](#список-поддерживаемых-api).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "DnsObject": {
+      "properties": {
+        "hosts": {
+          "type": "object"
+        },
+        "script": {
+          "description": "Путь к файлу скрипта Lua; по умолчанию пустая строка. Если задан, обработка встроенного DNS передаётся скрипту Lua. Использование описано в [руководстве по скриптам DNS](../development/lua/guide/dns.md).",
+          "type": "string"
+        },
+        "servers": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "clientIp": {
+          "description": "IP-адрес, используемый в расширении EDNS Client Subnet (ECS).\n\nДолжен быть валидным IPv4 или IPv6. При фактической отправке последние биты автоматически стираются: отправляются подсети /24 для IPv4 и /96 для IPv6.",
+          "type": "string"
+        },
+        "queryStrategy": {
+          "enum": ["UseIP", "UseIPv4", "UseIPv6", "UseSystem"]
+        },
+        "disableCache": {
+          "description": "`true` отключает кэширование DNS. По умолчанию `false` (не отключено).\n\nЭто не влияет на `localhost` DNS (системный DNS), который всегда следует поведению кэширования DNS в Golang (cgo и pure go могут немного отличаться).",
+          "type": "boolean"
+        },
+        "serveStale": {
+          "description": "`true` включает оптимистичное кэширование DNS (DNS optimistic caching). По умолчанию `false` (не включено).\n\nРаботает только если кэширование включено на сервере (зависит от `disableCache`).",
+          "type": "boolean"
+        },
+        "serveExpiredTTL": {
+          "type": "number"
+        },
+        "disableFallback": {
+          "description": "`true` отключает fallback-запросы DNS. По умолчанию `false` (не отключено).",
+          "type": "boolean"
+        },
+        "disableFallbackIfMatch": {
+          "description": "`true` отключает fallback-запросы, если сработал список приоритетных доменов DNS-сервера. По умолчанию `false` (не отключено).",
+          "type": "boolean"
+        },
+        "enableParallelQuery": {
+          "type": "boolean"
+        },
+        "useSystemHosts": {
+          "description": "Если `true`, системный файл hosts добавляется к hosts встроенного DNS.",
+          "type": "boolean"
+        },
+        "tag": {
+          "description": "Для трафика запросов, исходящих от встроенного DNS (кроме режимов `localhost`, `fakedns`, `TCPL`, `DOHL` и `DOQL`), можно использовать этот тег для сопоставления в маршрутизации через `inboundTag`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "RoutingObject": {
+      "description": "`RoutingObject` соответствует элементу `routing` в файле конфигурации.\n\n```json\n{\n  \"routing\": {\n    \"domainStrategy\": \"AsIs\",\n    \"rules\": [],\n    \"script\": \"\",\n    \"balancers\": []\n  }\n}\n```",
+      "properties": {
+        "domainStrategy": {
+          "enum": ["AsIs", "IPIfNonMatch", "IPOnDemand"]
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RuleObject"
+          }
+        },
+        "script": {
+          "description": "Путь к файлу скрипта Lua; по умолчанию пустая строка. Если задан, выбор исходящего подключения передаётся скрипту Lua. Использование описано в [руководстве по скриптам маршрутизации](../development/lua/guide/routing.md).",
+          "type": "string"
+        },
+        "balancers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BalancerObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "RuleObject": {
+      "properties": {
+        "domain": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ip": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "sourcePort": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "localPort": {
+          "description": "Порт локального `inbound`, формат соответствует `port`/`sourcePort`. Может быть полезно, когда `inbound` прослушивает диапазон портов.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "network": {
+          "enum": ["tcp", "udp", "tcp,udp"]
+        },
+        "sourceIP": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "localIP": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "user": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "vlessRoute": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "inboundTag": {
+          "description": "Массив, каждый элемент которого является тегом. Правило вступает в силу, если какой-либо элемент соответствует тегу входящего протокола.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "protocol": {
+          "type": "array",
+          "items": {
+            "enum": ["http", "tls", "quic", "bittorrent"]
+          }
+        },
+        "attrs": {},
+        "process": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "outboundTag": {
+          "description": "Соответствует тегу исходящего канала.",
+          "type": "string"
+        },
+        "balancerTag": {
+          "description": "Соответствует тегу балансировщика нагрузки.\n\n> 💡 **TIP**\n>\n> Необходимо указать либо `balancerTag`, либо `outboundTag`. Если указаны оба, используется `outboundTag`.",
+          "type": "string"
+        },
+        "ruleTag": {
+          "type": "string"
+        },
+        "webhook": {
+          "$ref": "#/definitions/WebhookObject"
+        },
+        "type": {
+          "type": "string"
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "domains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "localOS": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "WebhookObject": {
+      "description": "```json\n{\n  \"url\": \"http://127.0.0.1:8080/api/webhook\",\n  \"deduplication\": 10,\n  \"headers\": {\n    \"X-API-Key\": \"your-secret-key\"\n  }\n}\n```",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "deduplication": {
+          "description": "Время (в секундах) для дедупликации событий. При срабатывании нескольких событий в этот период дублирующие запросы игнорируются.",
+          "type": "number"
+        },
+        "headers": {
+          "description": "Заголовки HTTP-запроса."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "BalancerObject": {
+      "properties": {
+        "tag": {
+          "description": "Тег этого балансировщика нагрузки, используется для сопоставления с `balancerTag` в `RuleObject`.",
+          "type": "string"
+        },
+        "selector": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fallbackTag": {
+          "description": "Если на основе результатов наблюдения за подключениями все исходящие (outbound) оказываются недоступными, то используется исходящее подключение, указанное в этой настройке.",
+          "type": "string"
+        },
+        "strategy": {
+          "$ref": "#/definitions/StrategyObject"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "StrategyObject": {
+      "description": "```json\n{\n  \"type\": \"roundRobin\",\n  \"settings\": {}\n}\n```",
+      "properties": {
+        "type": {
+          "enum": ["random", "roundRobin", "leastPing", "leastLoad"]
+        },
+        "settings": {
+          "$ref": "#/definitions/StrategySettingsObject"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "StrategySettingsObject": {
+      "properties": {
+        "expected": {
+          "description": "Количество оптимальных узлов, выбираемых балансировщиком нагрузки. Трафик будет случайным образом распределен между этими узлами.",
+          "type": "number"
+        },
+        "maxRTT": {
+          "description": "Максимально допустимое время RTT (задержки) при измерении скорости.",
+          "type": "string"
+        },
+        "tolerance": {
+          "description": "Максимально допустимая доля неудачных измерений скорости, например, 0.01 означает, что допустим 1% неудачных измерений.",
+          "type": "number"
+        },
+        "baselines": {
+          "description": "Максимально допустимое стандартное отклонение времени RTT при измерении скорости.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "costs": {
+          "description": "Необязательный параметр конфигурации, массив, позволяющий задать веса для всех исходящих соединений.",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "regexp": {
+          "description": "Использовать ли регулярные выражения для выбора `Tag` исходящего соединения.",
+          "type": "boolean"
+        },
+        "match": {
+          "description": "Сопоставление `Tag` исходящего соединения.",
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "PolicyObject": {
+      "properties": {
+        "level": {
+          "type": "object"
+        },
+        "system": {
+          "description": "Политики уровня системы Xray.",
+          "$ref": "#/definitions/SystemPolicyObject"
+        },
+        "levels": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "SystemPolicyObject": {
+      "description": "```json\n{\n  \"statsInboundUplink\": false,\n  \"statsInboundDownlink\": false,\n  \"statsOutboundUplink\": false,\n  \"statsOutboundDownlink\": false\n}\n```",
+      "properties": {
+        "statsInboundUplink": {
+          "description": "Если значение равно `true`, включить учет исходящего трафика для всех входящих подключений.",
+          "type": "boolean"
+        },
+        "statsInboundDownlink": {
+          "description": "Если значение равно `true`, включить учет входящего трафика для всех входящих подключений.",
+          "type": "boolean"
+        },
+        "statsOutboundUplink": {
+          "description": "Если значение равно `true`, включить учет исходящего трафика для всех исходящих подключений.",
+          "type": "boolean"
+        },
+        "statsOutboundDownlink": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "InboundObject": {
+      "properties": {
+        "listen": {
+          "type": "string"
+        },
+        "port": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Port"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "protocol": {
+          "description": "Название протокола соединения. Список доступных протоколов см. в разделе [Входящие протоколы](./inbounds/) в меню слева.",
+          "enum": [
+            "tunnel",
+            "http",
+            "shadowsocks",
+            "socks",
+            "vless",
+            "vmess",
+            "trojan",
+            "wireguard",
+            "hysteria",
+            "masque",
+            "tun",
+            "mixed",
+            "dokodemo-door"
+          ],
+          "x-ignoreCase": true
+        },
+        "settings": {
+          "description": "Конкретные настройки зависят от протокола.\nСм. описание `InboundConfigurationObject` для каждого протокола.",
+          "$ref": "#/definitions/InboundConfigurationObject"
+        },
+        "streamSettings": {
+          "description": "Конфигурация транспорта для этого входящего подключения.",
+          "$ref": "#/definitions/StreamSettingsObject"
+        },
+        "tag": {
+          "description": "Тег этого входящего подключения, используемый для идентификации этого подключения в других настройках.\n\n> ⛔ **DANGER**\n>\n> Если это поле не пустое, его значение должно быть **уникальным** среди всех тегов.",
+          "type": "string"
+        },
+        "sniffing": {
+          "$ref": "#/definitions/SniffingObject"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": ["protocol"]
+    },
+    "InboundConfigurationObject": {
+      "anyOf": [
+        {
+          "properties": {
+            "users": {
+              "description": "Массив, каждый элемент которого представляет собой учетную запись пользователя. Значение по умолчанию: пустой массив.\n\nЕсли `users` не пуст, HTTP-прокси будет выполнять проверку подлинности Basic Authentication для входящих соединений.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            },
+            "allowTransparent": {
+              "description": "Если установлено значение `true`, будут перенаправляться все HTTP-запросы, а не только прокси-запросы.\n\n> 💡 **TIP**\n>\n> Неправильная настройка этой опции может привести к бесконечному циклу.",
+              "type": "boolean"
+            },
+            "userLevel": {
+              "type": "number"
+            },
+            "clients": {
+              "description": "Массив, каждый элемент которого представляет собой учетную запись пользователя. Значение по умолчанию: пустой массив.\n\nЕсли `users` не пуст, HTTP-прокси будет выполнять проверку подлинности Basic Authentication для входящих соединений.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            },
+            "accounts": {
+              "description": "Массив, каждый элемент которого представляет собой учетную запись пользователя. Значение по умолчанию: пустой массив.\n\nЕсли `users` не пуст, HTTP-прокси будет выполнять проверку подлинности Basic Authentication для входящих соединений.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "http",
+          "x-protocols": ["http"]
+        },
+        {
+          "properties": {
+            "version": {
+              "description": "Версия Hysteria, должна быть равна 2.",
+              "type": "number"
+            },
+            "users": {
+              "description": "Массив, представляющий группу пользователей, одобренных сервером.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            },
+            "clients": {
+              "description": "Массив, представляющий группу пользователей, одобренных сервером.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "hysteria",
+          "x-protocols": ["hysteria"]
+        },
+        {
+          "properties": {
+            "users": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            },
+            "address": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "mtu": {
+              "description": "MTU туннеля, допустимый диапазон — от 1280 до 65535, значение по умолчанию — 1280.",
+              "type": "number"
+            },
+            "clients": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "masque",
+          "x-protocols": ["masque"],
+          "required": ["address"]
+        },
+        {
+          "properties": {
+            "network": {
+              "description": "Тип сети, которую **прослушивает** серверный порт. Значение по умолчанию: `\"tcp\"`.",
+              "enum": ["tcp", "udp", "tcp,udp"]
+            },
+            "method": {
+              "description": "Метод шифрования. Список вариантов приведен выше.",
+              "type": "string"
+            },
+            "password": {
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            },
+            "email": {
+              "description": "Адрес электронной почты пользователя, используемый для различения трафика разных пользователей (журналы, статистика).",
+              "type": "string"
+            },
+            "users": {
+              "description": "Массив, представляющий группу пользователей, распознаваемых сервером.\n\nКаждый элемент массива является [UserObject](#userobject).\n\nНаличие этой опции означает, что включен многопользовательский режим.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            },
+            "clients": {
+              "description": "Массив, представляющий группу пользователей, распознаваемых сервером.\n\nКаждый элемент массива является [UserObject](#userobject).\n\nНаличие этой опции означает, что включен многопользовательский режим.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "shadowsocks",
+          "x-protocols": ["shadowsocks"]
+        },
+        {
+          "properties": {
+            "auth": {
+              "enum": ["noauth", "password"]
+            },
+            "users": {
+              "description": "Массив, каждый элемент которого представляет собой учетную запись пользователя.\n\nЭтот параметр действителен, только если для параметра `auth` установлено значение `password`.\n\nЗначение по умолчанию — пустой массив.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            },
+            "udp": {
+              "description": "Включить ли поддержку протокола UDP.\n\nЗначение по умолчанию — `false`.",
+              "type": "boolean"
+            },
+            "ip": {
+              "type": "string"
+            },
+            "userLevel": {
+              "type": "number"
+            },
+            "clients": {
+              "description": "Массив, каждый элемент которого представляет собой учетную запись пользователя.\n\nЭтот параметр действителен, только если для параметра `auth` установлено значение `password`.\n\nЗначение по умолчанию — пустой массив.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            },
+            "accounts": {
+              "description": "Массив, каждый элемент которого представляет собой учетную запись пользователя.\n\nЭтот параметр действителен, только если для параметра `auth` установлено значение `password`.\n\nЗначение по умолчанию — пустой массив.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "socks",
+          "x-protocols": ["socks", "mixed"]
+        },
+        {
+          "properties": {
+            "users": {
+              "description": "Массив, представляющий группу пользователей, одобренных сервером.\n\nКаждый элемент в массиве - это пользователь [UserObject](#userobject).",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            },
+            "fallbacks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/FallbackObject"
+              }
+            },
+            "clients": {
+              "description": "Массив, представляющий группу пользователей, одобренных сервером.\n\nКаждый элемент в массиве - это пользователь [UserObject](#userobject).",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "trojan",
+          "x-protocols": ["trojan"]
+        },
+        {
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "desc": {
+              "description": "Описание имени сетевого интерфейса в Windows. По умолчанию `Wintun`. Эта строка объединяется со словом \"Tunnel\", образуя \"xxx Tunnel\".\n\nВ Windows можно использовать `route print` для просмотра подробной информации.",
+              "type": "string"
+            },
+            "guid": {
+              "type": "string"
+            },
+            "mtu": {
+              "description": "Значение MTU интерфейса. По умолчанию `1500`.",
+              "type": "number"
+            },
+            "gateway": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "dns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "userLevel": {
+              "type": "number"
+            },
+            "autoSystemRoutingTable": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "autoOutboundsInterface": {
+              "type": "string"
+            },
+            "autoSystemDnsToGateway": {
+              "type": "boolean"
+            },
+            "autoSystemWfpBlockLeak": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "tun",
+          "x-protocols": ["tun"]
+        },
+        {
+          "properties": {
+            "allowedNetwork": {
+              "description": "Поддерживаемые типы сетевых протоколов. Например, если указано `\"tcp\"`, то будет приниматься только трафик TCP. Значение по умолчанию: `\"tcp\"`.",
+              "enum": ["tcp", "udp", "tcp,udp"]
+            },
+            "rewriteAddress": {
+              "description": "Перенаправлять трафик на этот адрес. Может быть IP-адресом, например, `\"1.2.3.4\"`, или доменным именем, например, `\"xray.com\"`, по умолчанию `\"localhost\"`.",
+              "type": "string"
+            },
+            "rewritePort": {
+              "description": "Перенаправляет трафик на указанный порт целевого адреса, диапазон `[0, 65535]`, числовой тип. Если не заполнено или равно `0`, по умолчанию используется порт прослушиваемого адреса.",
+              "type": "number"
+            },
+            "portMap": {
+              "type": "object"
+            },
+            "followRedirect": {
+              "description": "Если значение равно `true`, tunnel будет распознавать данные, перенаправленные iptables, и пересылать их на соответствующий целевой адрес.\n\nСм. настройку `tproxy` в разделе [Sockopt](../transports/sockopt.md#sockoptobject).",
+              "type": "boolean"
+            },
+            "userLevel": {
+              "type": "number"
+            },
+            "address": {
+              "type": "string"
+            },
+            "port": {
+              "$ref": "#/definitions/Port"
+            },
+            "network": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "tunnel",
+          "x-protocols": ["tunnel", "dokodemo-door"]
+        },
+        {
+          "properties": {
+            "users": {
+              "description": "Массив, представляющий группу пользователей, одобренных сервером.\n\nКаждый элемент является пользователем [UserObject](#userobject).",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            },
+            "flow": {
+              "type": "string"
+            },
+            "decryption": {
+              "type": "string"
+            },
+            "fallbacks": {
+              "description": "Массив, содержащий ряд конфигураций fallback-маршрутизации (необязательно).\nПодробную информацию о настройке fallbacks см. в разделе [FallbackObject](../features/fallback.md#fallbacks-конфигурация).",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/FallbackObject"
+              }
+            },
+            "clients": {
+              "description": "Массив, представляющий группу пользователей, одобренных сервером.\n\nКаждый элемент является пользователем [UserObject](#userobject).",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "vless",
+          "x-protocols": ["vless"]
+        },
+        {
+          "properties": {
+            "users": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            },
+            "default": {
+              "description": "Необязательно. Конфигурация по умолчанию для `users`. Действует только при использовании с `detour`.",
+              "$ref": "#/definitions/DefaultObject"
+            },
+            "clients": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/UserObject"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "vmess",
+          "x-protocols": ["vmess"]
+        },
+        {
+          "properties": {
+            "secretKey": {
+              "description": "Закрытый ключ сервера. Обязательное поле.\n\nПри создании пары ключей сервера с помощью команды `xray wg` здесь указывается выведенный `PrivateKey`.",
+              "type": "string"
+            },
+            "peers": {
+              "description": "Список пиров-клиентов WireGuard.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/PeersObject"
+              }
+            },
+            "mtu": {
+              "type": "integer"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "wireguard",
+          "x-protocols": ["wireguard"]
+        }
+      ]
+    },
+    "UserObject": {
+      "anyOf": [
+        {
+          "description": "```json\n{\n  \"user\": \"my-username\",\n  \"pass\": \"my-password\"\n}\n```",
+          "properties": {
+            "user": {
+              "description": "Имя пользователя, тип данных: строка. Обязательный параметр.",
+              "type": "string"
+            },
+            "pass": {
+              "description": "Пароль, тип данных: строка. Обязательный параметр.\n# Hysteria\n\n> 💡 **TIP**\n>\n> Сам протокол `hysteria` не предусматривает аутентификации; `клиенты` начинают действовать только при использовании с транспортным уровнем `hysteria`.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        },
+        {
+          "description": "```json\n{\n  \"auth\": \"5783a3e7-e373-51cd-8642-c83782b807c5\",\n  \"level\": 0,\n  \"email\": \"love@xray.com\"\n}\n```",
+          "properties": {
+            "auth": {
+              "description": "Строка любой длины.",
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            },
+            "email": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        },
+        {
+          "description": "```json\n{\n  \"email\": \"love@xray.com\",\n  \"pass\": \"password\",\n  \"level\": 0\n}\n```",
+          "properties": {
+            "email": {
+              "description": "Имя пользователя, обязательный параметр. Не может содержать `:` и не может повторяться (без учёта регистра). Соответствует `user` в `masqueSettings` исходящего подключения.",
+              "type": "string"
+            },
+            "pass": {
+              "description": "Пароль, обязательный параметр. Соответствует `pass` в `masqueSettings` исходящего подключения.",
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        },
+        {
+          "description": "```json\n{\n  \"password\": \"1919810\",\n  \"method\": \"aes-256-gcm\",\n  \"level\": 0,\n  \"email\": \"love@xray.com\"\n}\n```",
+          "properties": {
+            "method": {
+              "type": "string"
+            },
+            "password": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        },
+        {
+          "description": "```json\n{\n  \"user\": \"my-username\",\n  \"pass\": \"my-password\"\n}\n```",
+          "properties": {
+            "user": {
+              "description": "Имя пользователя, тип — строка. Обязательный параметр.",
+              "type": "string"
+            },
+            "pass": {
+              "description": "Пароль, тип — строка. Обязательный параметр.\n# Trojan\n\nПротокол [Trojan](https://trojan-gfw.github.io/trojan/protocol).",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        },
+        {
+          "description": "```json\n{\n  \"password\": \"password\",\n  \"email\": \"love@xray.com\",\n  \"level\": 0\n}\n```",
+          "properties": {
+            "password": {
+              "description": "Обязательный параметр, любая строка.",
+              "type": "string"
+            },
+            "email": {
+              "description": "Адрес электронной почты, необязательный параметр, используется для идентификации пользователя.\n\n> ⛔ **DANGER**\n>\n> Если существует несколько объектов UserObject, убедитесь, что адреса электронной почты не дублируются.",
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        },
+        {
+          "description": "```json\n{\n  \"id\": \"5783a3e7-e373-51cd-8642-c83782b807c5\",\n  \"level\": 0,\n  \"email\": \"love@xray.com\",\n  \"flow\": \"xtls-rprx-vision\",\n  \"reverse\": {}\n}\n```",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            },
+            "email": {
+              "description": "Адрес электронной почты пользователя, используется для разделения трафика разных пользователей (отображается в журналах, статистике).",
+              "type": "string"
+            },
+            "flow": {
+              "type": "string"
+            },
+            "reverse": {
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        },
+        {
+          "description": "```json\n{\n  \"id\": \"5783a3e7-e373-51cd-8642-c83782b807c5\",\n  \"level\": 0,\n  \"email\": \"love@xray.com\"\n}\n```",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            },
+            "email": {
+              "description": "Адрес электронной почты пользователя, используемый для разделения трафика от разных пользователей.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        }
+      ]
+    },
+    "FallbackObject": {
+      "properties": {
+        "name": {
+          "description": "Попытка сопоставить TLS SNI (указание имени сервера), любое значение или пустая строка, по умолчанию \"\".",
+          "type": "string"
+        },
+        "alpn": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "dest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "xver": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "DefaultObject": {
+      "description": "```json\n{\n  \"level\": 0\n}\n```",
+      "properties": {
+        "level": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "PeersObject": {
+      "anyOf": [
+        {
+          "description": "```json\n{\n  \"publicKey\": \"CLIENT_PUBLIC_KEY\",\n  \"preSharedKey\": \"PRE_SHARED_KEY\",\n  \"keepAlive\": 0,\n  \"allowedIPs\": [\"0.0.0.0/0\", \"::/0\"],\n  \"email\": \"love@xray.com\",\n  \"level\": 0\n}\n```",
+          "properties": {
+            "publicKey": {
+              "description": "Открытый ключ клиента, используемый для проверки. Обязательное поле.\n\nПри создании пары ключей с помощью `xray wg` здесь указывается выведенный `Password (PublicKey)`.",
+              "type": "string"
+            },
+            "preSharedKey": {
+              "description": "Дополнительный симметричный ключ шифрования. Необязательное поле. Он должен совпадать с ключом в конфигурации клиента.",
+              "type": "string"
+            },
+            "keepAlive": {
+              "description": "Интервал отправки сервером этому клиенту пакетов persistent keepalive, в секундах. Значение по умолчанию — `0`, то есть пакеты не отправляются.",
+              "type": "integer"
+            },
+            "allowedIPs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "email": {
+              "description": "Необязательный адрес электронной почты пользователя для различения трафика разных пользователей. Отображается в журналах и статистике.",
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        },
+        {
+          "description": "```json\n{\n  \"endpoint\": \"example.com:2408\",\n  \"publicKey\": \"SERVER_PUBLIC_KEY\",\n  \"preSharedKey\": \"PRE_SHARED_KEY\",\n  \"keepAlive\": 0,\n  \"allowedIPs\": [\"0.0.0.0/0\", \"::/0\"]\n}\n```",
+          "properties": {
+            "endpoint": {
+              "description": "Адрес и порт сервера, может быть IP-адресом или доменным именем. Обязательное поле.",
+              "type": "string"
+            },
+            "publicKey": {
+              "description": "Открытый ключ пира, используемый для проверки. Обязательное поле.\n\nПри создании пары ключей с помощью `xray wg` здесь указывается выведенный `Password (PublicKey)`.",
+              "type": "string"
+            },
+            "preSharedKey": {
+              "description": "Дополнительный симметричный ключ шифрования. Необязательное поле. Он должен совпадать с ключом в конфигурации сервера.",
+              "type": "string"
+            },
+            "keepAlive": {
+              "type": "integer"
+            },
+            "allowedIPs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        }
+      ]
+    },
+    "StreamSettingsObject": {
+      "properties": {
+        "network": {
+          "$ref": "#/definitions/Transport"
+        },
+        "rawSettings": {
+          "description": "Настройки RAW для потока данных. Действуют только когда `method` равно `raw`.",
+          "$ref": "#/definitions/RawObject"
+        },
+        "xhttpSettings": {
+          "description": "Настройки XHTTP для потока данных. Действуют только когда `method` равно `xhttp`.",
+          "type": "object"
+        },
+        "xdriveSettings": {
+          "type": "object"
+        },
+        "kcpSettings": {
+          "description": "Настройки mKCP для потока данных. Действуют только когда `method` равно `mkcp`.",
+          "$ref": "#/definitions/KcpObject"
+        },
+        "grpcSettings": {
+          "description": "Настройки gRPC для потока данных. Действуют только когда `method` равно `grpc`.",
+          "$ref": "#/definitions/GRPCObject"
+        },
+        "wsSettings": {
+          "description": "Настройки WebSocket для потока данных. Действуют только когда `method` равно `websocket`.",
+          "$ref": "#/definitions/WebSocketObject"
+        },
+        "httpupgradeSettings": {
+          "description": "Настройки HTTPUpgrade для потока данных. Действуют только когда `method` равно `httpupgrade`.",
+          "$ref": "#/definitions/HTTPUpgradeObject"
+        },
+        "hysteriaSettings": {
+          "description": "Настройки Hysteria для потока данных. Действуют только когда `method` равно `hysteria`.",
+          "$ref": "#/definitions/HysteriaObject"
+        },
+        "masqueSettings": {
+          "description": "Настройки MASQUE для потока данных. Действуют только когда `method` равно `masque`.\n\n### Безопасность транспорта",
+          "$ref": "#/definitions/MasqueObject"
+        },
+        "security": {
+          "enum": ["none", "reality", "tls", ""],
+          "x-ignoreCase": true
+        },
+        "realitySettings": {
+          "$ref": "#/definitions/RealityObject"
+        },
+        "tlsSettings": {
+          "$ref": "#/definitions/TLSObject"
+        },
+        "finalmask": {
+          "description": "Настройки FinalMask для финальной маскировки трафика.",
+          "$ref": "#/definitions/FinalMaskObject"
+        },
+        "sockopt": {
+          "description": "Настройки низкоуровневого сетевого поведения.",
+          "type": "object"
+        },
+        "method": {
+          "$ref": "#/definitions/Transport",
+          "description": "Transport method. Takes precedence over network."
+        },
+        "address": {
+          "type": "string"
+        },
+        "port": {
+          "$ref": "#/definitions/Port"
+        },
+        "tcpSettings": {
+          "description": "Настройки RAW для потока данных. Действуют только когда `method` равно `raw`.",
+          "$ref": "#/definitions/RawObject"
+        },
+        "splithttpSettings": {
+          "description": "Настройки XHTTP для потока данных. Действуют только когда `method` равно `xhttp`.",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Transport": {
+      "type": "string",
+      "enum": [
+        "raw",
+        "xhttp",
+        "xdrive",
+        "mkcp",
+        "grpc",
+        "websocket",
+        "httpupgrade",
+        "hysteria",
+        "masque",
+        "tcp",
+        "kcp",
+        "ws",
+        "splithttp"
+      ],
+      "x-ignoreCase": true
+    },
+    "RawObject": {
+      "properties": {
+        "acceptProxyProtocol": {
+          "type": "boolean"
+        },
+        "header": {
+          "$ref": "#/definitions/NoneHeaderObject"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "NoneHeaderObject": {
+      "description": "Маскировка не выполняется.\n\n```json\n{\n  \"type\": \"none\"\n}\n```",
+      "properties": {
+        "type": {
+          "description": "Указывает, что маскировка не выполняется.",
+          "const": "none"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "KcpObject": {
+      "properties": {
+        "mtu": {
+          "description": "Максимальный размер передаваемого блока (maximum transmission unit).\n\nВыберите значение от 576 до 1460.\n\nПо умолчанию `1350`.",
+          "type": "number"
+        },
+        "tti": {
+          "description": "Интервал передачи (transmission time interval), в миллисекундах (ms), mKCP будет отправлять данные с этой частотой.\n\nВыберите значение от 10 до 100.\n\nПо умолчанию `50`.",
+          "type": "number"
+        },
+        "uplinkCapacity": {
+          "type": "number"
+        },
+        "downlinkCapacity": {
+          "type": "number"
+        },
+        "cwndMultiplier": {
+          "description": "Множитель окна перегрузки, применяемый к количеству отправляемых пакетов «в полёте», которое вычисляется из `uplinkCapacity`, `mtu` и `tti`. Минимальное значение — `1`.\n\nПо умолчанию `1`.",
+          "type": "number"
+        },
+        "maxSendingWindow": {
+          "description": "Максимальное окно отправки в байтах. Фактически пересчитывается в количество пакетов «в полёте» как `maxSendingWindow / mtu`, поэтому не должно быть меньше `mtu`.\n\nПо умолчанию `2097152`.",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "GRPCObject": {
+      "properties": {
+        "authority": {
+          "description": "Строка, которая может использоваться как Host для реализации некоторых других целей.",
+          "type": "string"
+        },
+        "serviceName": {
+          "type": "string"
+        },
+        "user_agent": {
+          "description": "> 💡 **TIP**\n>\n> **Необходимо настроить только** в `outbound` **(клиент)**.\n\n\nУстановка пользовательского агента gRPC, может предотвратить блокировку трафика gRPC некоторыми CDN.",
+          "type": "string"
+        },
+        "multiMode": {
+          "type": "boolean"
+        },
+        "idle_timeout": {
+          "type": "number"
+        },
+        "health_check_timeout": {
+          "type": "number"
+        },
+        "permit_without_stream": {
+          "description": "`true` разрешает проверку работоспособности, если нет дочерних подключений. Значение по умолчанию: `false`.\n\n> 💡 **TIP**\n>\n> **Необходимо настроить только** в `outbound` **(клиент)**.",
+          "type": "boolean"
+        },
+        "initial_windows_size": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "WebSocketObject": {
+      "properties": {
+        "acceptProxyProtocol": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "headers": {
+          "description": "Только для клиента. Пользовательские HTTP-заголовки, пары ключ-значение, где каждый ключ представляет имя HTTP-заголовка, а соответствующее значение является строкой.\n\nЗначение по умолчанию: пустое.",
+          "type": "object"
+        },
+        "heartbeatPeriod": {
+          "description": "Задает интервал времени для отправки Ping-сообщений с целью поддержания соединения. Если не указано или указано значение 0, Ping-сообщения не отправляются (по умолчанию используется текущее поведение).",
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "HTTPUpgradeObject": {
+      "properties": {
+        "acceptProxyProtocol": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "headers": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "HysteriaObject": {
+      "properties": {
+        "version": {
+          "description": "Версия Hysteria, должна быть равна 2.",
+          "type": "number"
+        },
+        "auth": {
+          "description": "Пароль аутентификации Hysteria, должен совпадать на сервере и клиенте.\n\nПри использовании с `hysteria inbound` будет переопределён `users` (если он существует).",
+          "type": "string"
+        },
+        "udpIdleTimeout": {
+          "description": "Единица измерения: секунды, по умолчанию 60.\n\nВремя ожидания в режиме ожидания для одного соединения `quic native udp`. Если это время слишком велико, соединение может быть не строго соблюдено и может быть сначала разорвано политикой.",
+          "type": "number"
+        },
+        "masquerade": {
+          "description": "Маскировка страниц HTTP/3.",
+          "$ref": "#/definitions/MasqObject"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "MasqObject": {
+      "description": "```json\n{\n  \"type\": \"\",\n\n  \"dir\": \"\",\n\n  \"url\": \"\",\n  \"rewriteHost\": false,\n  \"insecure\": false,\n\n  \"content\": \"\",\n  \"headers\": {\n    \"key\": \"value\"\n  },\n  \"statusCode\": 0\n}\n```",
+      "properties": {
+        "type": {
+          "description": "Если оставить это поле пустым, отобразится стандартная страница ошибки 404.",
+          "enum": ["file", "proxy", "string"]
+        },
+        "dir": {
+          "description": "Элементы конфигурации, когда `type` равен `file`.",
+          "type": "string"
+        },
+        "url": {
+          "description": "Элементы конфигурации, когда `type` имеет значение `proxy`.",
+          "type": "string"
+        },
+        "rewriteHost": {
+          "description": "Элементы конфигурации, когда `type` имеет значение `proxy`.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "insecure": {
+          "description": "Элементы конфигурации, когда `type` имеет значение `proxy`.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "content": {
+          "description": "Элементы конфигурации, когда `type` имеет значение `string`.",
+          "type": "string"
+        },
+        "headers": {
+          "description": "Элементы конфигурации, когда `type` имеет значение `string`.",
+          "type": "object"
+        },
+        "statusCode": {
+          "description": "Элементы конфигурации, когда `type` имеет значение `string`.\n# Список конфигурации транспорта Xray\n\nXray поддерживает следующие категории конфигурации транспорта",
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "MasqueObject": {
+      "properties": {
+        "host": {
+          "description": "`:authority` запроса CONNECT-IP. Приоритет: `host` > `serverName` > `address`; к двум последним добавляется порт, если он не равен 443.",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        },
+        "pass": {
+          "description": "Имя пользователя и пароль для аутентификации HTTP Basic; соответствуют `email` и `pass` в [UserObject](../inbounds/masque.md#userobject) входящего подключения MASQUE. `user` не может содержать `:`.",
+          "type": "string"
+        },
+        "headers": {
+          "type": "object"
+        },
+        "warp": {
+          "type": "object"
+        },
+        "xmux": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "RealityObject": {
+      "properties": {
+        "show": {
+          "description": "Если значение равно `true`, выводится отладочная информация.\n\n> 💡 **TIP**\n>\n> Ниже идут параметры **inbound** (**серверной стороны**).",
+          "type": "boolean"
+        },
+        "target": {
+          "type": "string"
+        },
+        "xver": {
+          "description": "Необязательный параметр. Формат такой же, как у [xver](../features/fallback.md#fallbackobject) в fallback VLESS.",
+          "type": "number"
+        },
+        "serverNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "privateKey": {
+          "description": "Обязательный параметр. Генерируется командой `./xray x25519`.",
+          "type": "string"
+        },
+        "minClientVer": {
+          "description": "Необязательный параметр. Минимальная версия клиента Xray в формате `x.y.z`.",
+          "type": "string"
+        },
+        "maxClientVer": {
+          "description": "Необязательный параметр. Максимальная версия клиента Xray в формате `x.y.z`.",
+          "type": "string"
+        },
+        "maxTimeDiff": {
+          "description": "Необязательный параметр. Максимально допустимая разница времени в миллисекундах.",
+          "type": "number"
+        },
+        "shortIds": {
+          "description": "Обязательный параметр. Список допустимых `shortId`, которыми можно различать клиентов.\n\nТребования к формату описаны у поля `shortId`.\n\nЕсли список содержит пустую строку, клиентский `shortId` тоже может быть пустым.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mldsa65Seed": {
+          "type": "string"
+        },
+        "afterBytes": {
+          "description": "Необязательный параметр. Ограничение скорости для fallback-соединения REALITY начинает действовать только после передачи указанного числа байт. По умолчанию `0`.",
+          "type": "number"
+        },
+        "bytesPerSec": {
+          "description": "Необязательный параметр. Базовая скорость ограничения для fallback-соединения REALITY, в байтах в секунду. По умолчанию `0`, то есть отключено.",
+          "type": "number"
+        },
+        "burstBytesPerSec": {
+          "description": "Необязательный параметр. Пиковая скорость ограничения для fallback-соединения REALITY, в байтах в секунду. Работает, когда значение больше `bytesPerSec`.\n\n> 💡 **TIP**\n>\n> Ниже идут параметры **outbound** (**клиентской стороны**).",
+          "type": "number"
+        },
+        "serverName": {
+          "description": "Одно из серверных значений `serverNames`.\n\nКлиент также может указать здесь любой IP-адрес. Тогда Xray отправит Client Hello без SNI. Для этого в серверном `serverNames` должна присутствовать пустая строка `\"\"`.",
+          "type": "string"
+        },
+        "fingerprint": {
+          "description": "Обязательный параметр. Работает так же, как [TLSObject](./tls.md#tlsobject).\n\nОтпечаток должен поддерживать MLKEM; работоспособность гарантируется только для отпечатков `chrome`, `firefox` и `safari`.",
+          "type": "string"
+        },
+        "shortId": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "spiderX": {
+          "type": "string"
+        },
+        "dest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/Port"
+            }
+          ]
+        },
+        "publicKey": {
+          "type": "string"
+        },
+        "limitFallbackUpload": {
+          "type": "object"
+        },
+        "limitFallbackDownload": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "TLSObject": {
+      "properties": {
+        "serverName": {
+          "type": "string"
+        },
+        "verifyPeerCertByName": {
+          "type": "string"
+        },
+        "rejectUnknownSni": {
+          "description": "Если значение равно `true`, сервер отклоняет TLS-рукопожатие, если полученный SNI не соответствует домену сертификата. Значение по умолчанию — `false`.",
+          "type": "boolean"
+        },
+        "alpn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "minVersion": {
+          "description": "`minVersion` — минимально допустимая версия TLS.",
+          "type": "string"
+        },
+        "maxVersion": {
+          "description": "`maxVersion` — максимально допустимая версия TLS.",
+          "type": "string"
+        },
+        "cipherSuites": {
+          "type": "string"
+        },
+        "allowInsecure": {
+          "type": "boolean"
+        },
+        "useSystemCA": {
+          "description": "Значение по умолчанию — `false`: используется встроенный список CA Xray. При `true` используется список CA операционной системы.",
+          "type": "boolean"
+        },
+        "disableSystemRoot": {
+          "type": "boolean"
+        },
+        "enableSessionResumption": {
+          "type": "boolean"
+        },
+        "fingerprint": {
+          "enum": [
+            "",
+            "chrome",
+            "firefox",
+            "safari",
+            "ios",
+            "android",
+            "edge",
+            "360",
+            "qq",
+            "random",
+            "randomized",
+            "randomizednoalpn",
+            "unsafe",
+            "hellofirefox_120",
+            "hellofirefox_148",
+            "hellochrome_120",
+            "hellochrome_131",
+            "hellochrome_133",
+            "hellochrome_155",
+            "helloios_13",
+            "helloios_14",
+            "helloedge_106",
+            "hellosafari_26_3",
+            "hello360_11_0",
+            "helloqq_11_1",
+            "hellogolang",
+            "hellorandomized",
+            "hellorandomizedalpn",
+            "hellorandomizednoalpn",
+            "hellofirefox_auto",
+            "hellofirefox_55",
+            "hellofirefox_56",
+            "hellofirefox_63",
+            "hellofirefox_65",
+            "hellofirefox_99",
+            "hellofirefox_102",
+            "hellofirefox_105",
+            "hellochrome_auto",
+            "hellochrome_58",
+            "hellochrome_62",
+            "hellochrome_70",
+            "hellochrome_72",
+            "hellochrome_83",
+            "hellochrome_87",
+            "hellochrome_96",
+            "hellochrome_100",
+            "hellochrome_102",
+            "hellochrome_106_shuffle",
+            "helloios_auto",
+            "helloios_11_1",
+            "helloios_12_1",
+            "helloandroid_11_okhttp",
+            "helloedge_85",
+            "helloedge_auto",
+            "hellosafari_16_0",
+            "hellosafari_auto",
+            "hello360_auto",
+            "hello360_7_5",
+            "helloqq_auto",
+            "hellochrome_100_psk",
+            "hellochrome_112_psk_shuf",
+            "hellochrome_114_padding_psk_shuf",
+            "hellochrome_115_pq",
+            "hellochrome_115_pq_psk",
+            "hellochrome_120_pq"
+          ],
+          "x-ignoreCase": true
+        },
+        "pinnedPeerCertSha256": {
+          "type": "string"
+        },
+        "certificates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CertificateObject"
+          }
+        },
+        "curvePreferences": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "masterKeyLog": {
+          "description": "Путь к файлу `(Pre)-Master-Secret`, который можно использовать, например, в Wireshark для расшифровки TLS-соединений Xray.",
+          "type": "string"
+        },
+        "echServerKeys": {
+          "type": "string"
+        },
+        "echConfigList": {
+          "type": "string"
+        },
+        "echSockopt": {
+          "description": "Настраивает низкоуровневые параметры сокета для соединения, которое используется при DNS-запросе ECH-записей.",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "CertificateObject": {
+      "properties": {
+        "ocspStapling": {
+          "description": "Интервал обновления OCSP stapling в секундах. Значение по умолчанию — `0`. Любое ненулевое значение включает OCSP stapling и одновременно заменяет стандартный 3600-секундный интервал горячей перезагрузки сертификата.",
+          "type": "number"
+        },
+        "oneTimeLoading": {
+          "description": "Загрузка только один раз. Значение по умолчанию — `false`. Если установить `true`, отключаются и горячая перезагрузка сертификата, и OCSP stapling.",
+          "type": "boolean"
+        },
+        "usage": {
+          "enum": ["encipherment", "verify", "issue"]
+        },
+        "buildChain": {
+          "type": "boolean"
+        },
+        "certificateFile": {
+          "description": "Путь к файлу сертификата, например к `.crt`, сгенерированному через OpenSSL.",
+          "type": "string"
+        },
+        "certificate": {
+          "description": "Массив строк с содержимым сертификата в формате, показанном выше. Используйте либо `certificate`, либо `certificateFile`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "keyFile": {
+          "description": "Путь к файлу приватного ключа, например к `.key`, сгенерированному через OpenSSL. Ключи, защищенные паролем, сейчас не поддерживаются.",
+          "type": "string"
+        },
+        "key": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "FinalMaskObject": {
+      "properties": {},
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "SniffingObject": {
+      "description": "```json\n{\n  \"enabled\": true,\n  \"destOverride\": [\"http\", \"tls\", \"fakedns\"],\n  \"metadataOnly\": false,\n  \"domainsExcluded\": [],\n  \"ipsExcluded\": [],\n  \"routeOnly\": false\n}\n```",
+      "properties": {
+        "enabled": {
+          "description": "Включить обнаружение трафика.",
+          "type": "boolean"
+        },
+        "destOverride": {
+          "type": "array",
+          "items": {
+            "enum": ["http", "tls", "quic", "fakedns"]
+          }
+        },
+        "metadataOnly": {
+          "type": "boolean"
+        },
+        "domainsExcluded": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ipsExcluded": {
+          "description": "Список IP-адресов. Если целевой адрес находится в этом списке, он **не будет** заменён. Формат такой же, как и в [конфигурации маршрутизации](./routing.md#ruleobject).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "routeOnly": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "OutboundObject": {
+      "properties": {
+        "sendThrough": {
+          "type": "string"
+        },
+        "protocol": {
+          "description": "Название протокола соединения. Список доступных протоколов см. в разделе [Исходящие протоколы](./outbounds/) в меню слева.",
+          "enum": [
+            "blackhole",
+            "dns",
+            "freedom",
+            "http",
+            "loopback",
+            "shadowsocks",
+            "socks",
+            "trojan",
+            "vless",
+            "vmess",
+            "hysteria",
+            "wireguard",
+            "masque",
+            "block",
+            "direct"
+          ],
+          "x-ignoreCase": true
+        },
+        "settings": {
+          "description": "Конкретные настройки зависят от протокола.\nСм. описание `OutboundConfigurationObject` для каждого протокола.",
+          "$ref": "#/definitions/OutboundConfigurationObject"
+        },
+        "tag": {
+          "description": "Тег этого исходящего подключения, используемый для идентификации этого подключения в других настройках.\n\n> ⛔ **DANGER**\n>\n> Если это поле не пустое, его значение должно быть **уникальным** среди всех тегов.",
+          "type": "string"
+        },
+        "streamSettings": {
+          "description": "Конфигурация транспорта для этого исходящего подключения.",
+          "$ref": "#/definitions/StreamSettingsObject"
+        },
+        "targetStrategy": {
+          "enum": [
+            "AsIs",
+            "UseIP",
+            "UseIPv6v4",
+            "UseIPv6",
+            "UseIPv4v6",
+            "UseIPv4",
+            "ForceIP",
+            "ForceIPv6v4",
+            "ForceIPv6",
+            "ForceIPv4v6",
+            "ForceIPv4"
+          ]
+        },
+        "mux": {
+          "type": "object"
+        },
+        "proxySettings": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": ["protocol"]
+    },
+    "OutboundConfigurationObject": {
+      "anyOf": [
+        {
+          "properties": {
+            "response": {
+              "description": "Настройка ответа Blackhole.\n\nBlackhole отправит указанный ответ после получения данных , а затем закроет соединение. Данные для будут отброшены.\nЕсли этот параметр не указан, Blackhole просто закроет соединение.",
+              "$ref": "#/definitions/ResponseObject"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "blackhole",
+          "x-protocols": ["blackhole", "block"]
+        },
+        {
+          "properties": {
+            "rewriteNetwork": {
+              "description": "Изменяет транспортный протокол DNS-трафика. Допустимые значения: `\"tcp\"` и `\"udp\"`. Если не указано, исходный транспортный способ сохраняется.",
+              "type": "array",
+              "items": {
+                "enum": ["tcp", "udp"]
+              }
+            },
+            "rewriteAddress": {
+              "description": "Изменяет адрес DNS-сервера. Если не указано, сохраняется адрес, указанный источником.",
+              "type": "string"
+            },
+            "rewritePort": {
+              "description": "Изменяет порт DNS-сервера. Если не указано, сохраняется порт, указанный источником.",
+              "type": "number"
+            },
+            "userLevel": {
+              "type": "number"
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "properties": {
+                  "action": {
+                    "type": "array",
+                    "items": {
+                      "enum": ["direct", "hijack", "drop", "return"]
+                    }
+                  },
+                  "qType": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "rCode": {
+                    "description": "DNS RCODE, используемый при возврате ответа, в диапазоне от `0` до `65535`. Действует только когда `action` имеет значение `return`; если не указан, по умолчанию используется `0`.",
+                    "type": "number"
+                  },
+                  "domain": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "dns",
+          "x-protocols": ["dns"]
+        },
+        {
+          "properties": {
+            "redirect": {
+              "type": "string"
+            },
+            "userLevel": {
+              "type": "number"
+            },
+            "firewall": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/FirewallRuleObject"
+              }
+            },
+            "targetStrategy": {
+              "type": "string"
+            },
+            "domainStrategy": {
+              "type": "string"
+            },
+            "fragment": {
+              "type": "object"
+            },
+            "noise": {
+              "type": "object"
+            },
+            "noises": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "proxyProtocol": {
+              "type": "integer"
+            },
+            "ipsBlocked": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "finalRules": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "freedom",
+          "x-protocols": ["freedom", "direct"]
+        },
+        {
+          "properties": {
+            "address": {
+              "description": "Адрес HTTP-прокси-сервера, обязательный параметр.",
+              "type": "string"
+            },
+            "port": {
+              "description": "Порт HTTP-прокси-сервера, обязательный параметр.",
+              "type": "integer"
+            },
+            "user": {
+              "description": "Имя пользователя, строковый тип. Обязательно, если для подключения к серверу требуется аутентификация, в противном случае не включайте этот пункт.",
+              "type": "string"
+            },
+            "pass": {
+              "description": "Пароль, строковый тип. Обязательно, если для подключения к серверу требуется аутентификация, в противном случае не включайте этот пункт.",
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            },
+            "email": {
+              "description": "Адрес электронной почты, используемый для идентификации пользователя. Необязательно, если для подключения к серверу требуется аутентификация, в противном случае не включайте этот пункт.",
+              "type": "string"
+            },
+            "headers": {
+              "type": "object"
+            },
+            "servers": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "http",
+          "x-protocols": ["http"]
+        },
+        {
+          "properties": {
+            "version": {
+              "description": "Версия Hysteria, должна быть равна 2.",
+              "type": "number"
+            },
+            "address": {
+              "description": "Адрес прокси-сервера Hysteria, обязательно.",
+              "type": "string"
+            },
+            "port": {
+              "type": "integer"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "hysteria",
+          "x-protocols": ["hysteria"]
+        },
+        {
+          "properties": {
+            "inboundTag": {
+              "type": "string"
+            },
+            "sniffing": {
+              "$ref": "#/definitions/SniffingObject"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "loopback",
+          "x-protocols": ["loopback"]
+        },
+        {
+          "properties": {
+            "address": {
+              "description": "Адрес сервера MASQUE, обязательный параметр.",
+              "type": "string"
+            },
+            "port": {
+              "$ref": "#/definitions/Port"
+            },
+            "remoteDNS": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "masque",
+          "x-protocols": ["masque"],
+          "required": ["address", "port"]
+        },
+        {
+          "properties": {
+            "email": {
+              "description": "Адрес электронной почты, необязательный параметр, используется для идентификации пользователя.",
+              "type": "string"
+            },
+            "address": {
+              "description": "Адрес сервера Shadowsocks, поддерживаются IPv4, IPv6 и доменные имена. Обязательный параметр.",
+              "type": "string"
+            },
+            "port": {
+              "description": "Порт сервера Shadowsocks. Обязательный параметр.",
+              "type": "number"
+            },
+            "method": {
+              "description": "Метод шифрования Shadowsocks. Обязательный параметр.",
+              "type": "string"
+            },
+            "password": {
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            },
+            "servers": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "shadowsocks",
+          "x-protocols": ["shadowsocks"]
+        },
+        {
+          "properties": {
+            "address": {
+              "description": "Адрес сервера, обязательный параметр.\n\n> 💡 **TIP**\n>\n> Поддерживается подключение только к Socks 5 серверам.",
+              "type": "string"
+            },
+            "port": {
+              "description": "Порт сервера, обязательный параметр.",
+              "type": "number"
+            },
+            "user": {
+              "description": "Имя пользователя, тип данных: строка. Обязательный параметр, если удаленный сервер требует аутентификации; в противном случае не включайте этот элемент.",
+              "type": "string"
+            },
+            "pass": {
+              "description": "Пароль, тип данных: строка. Обязательный параметр, если удаленный сервер требует аутентификации; в противном случае не включайте этот элемент.",
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            },
+            "email": {
+              "type": "string"
+            },
+            "servers": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "socks",
+          "x-protocols": ["socks", "mixed"]
+        },
+        {
+          "properties": {
+            "address": {
+              "description": "Адрес сервера, поддерживаются IPv4, IPv6 и доменные имена. Обязательный параметр.",
+              "type": "string"
+            },
+            "port": {
+              "description": "Порт сервера, обычно тот же, что и порт, прослушиваемый сервером.",
+              "type": "number"
+            },
+            "password": {
+              "description": "Пароль. Обязательный параметр, любая строка.",
+              "type": "string"
+            },
+            "email": {
+              "description": "Адрес электронной почты, необязательный параметр, используется для идентификации пользователя.",
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            },
+            "servers": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "trojan",
+          "x-protocols": ["trojan"]
+        },
+        {
+          "properties": {
+            "address": {
+              "description": "Адрес сервера, указывающий на сервер, поддерживаются доменные имена, IPv4 и IPv6.",
+              "type": "string"
+            },
+            "port": {
+              "$ref": "#/definitions/Port"
+            },
+            "id": {
+              "type": "string"
+            },
+            "encryption": {
+              "type": "string"
+            },
+            "flow": {
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            },
+            "reverse": {
+              "type": "object"
+            },
+            "vnext": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "$ref": "#/definitions/Port"
+                  },
+                  "users": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "encryption": {
+                          "type": "string"
+                        },
+                        "flow": {
+                          "type": "string"
+                        },
+                        "level": {
+                          "type": "number"
+                        },
+                        "reverse": {
+                          "type": "object"
+                        }
+                      },
+                      "required": ["id", "encryption"]
+                    },
+                    "minItems": 1,
+                    "maxItems": 1
+                  }
+                },
+                "required": ["address", "port", "users"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "seed": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "vless",
+          "x-protocols": ["vless"]
+        },
+        {
+          "properties": {
+            "address": {
+              "description": "Адрес сервера, поддерживается IP-адрес или доменное имя.",
+              "type": "string"
+            },
+            "port": {
+              "description": "Номер порта, который прослушивает сервер, обязательный параметр.",
+              "type": "number"
+            },
+            "id": {
+              "type": "string"
+            },
+            "level": {
+              "type": "number"
+            },
+            "security": {
+              "enum": ["aes-128-gcm", "chacha20-poly1305", "auto"]
+            },
+            "multiplex": {
+              "$ref": "#/definitions/Multiplex"
+            },
+            "experiments": {
+              "type": "string"
+            },
+            "vnext": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "$ref": "#/definitions/Port"
+                  },
+                  "users": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "level": {
+                          "type": "number"
+                        },
+                        "security": {
+                          "enum": ["aes-128-gcm", "chacha20-poly1305", "auto"]
+                        },
+                        "multiplex": {
+                          "$ref": "#/definitions/Multiplex"
+                        },
+                        "experiments": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": ["address", "port", "users"],
+                "additionalProperties": false
+              }
+            },
+            "seed": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "vmess",
+          "x-protocols": ["vmess"]
+        },
+        {
+          "properties": {
+            "secretKey": {
+              "description": "Закрытый ключ клиента. Обязательное поле.\n\nПри создании пары ключей клиента с помощью команды `xray wg` здесь указывается выведенный `PrivateKey`.",
+              "type": "string"
+            },
+            "address": {
+              "description": "Список локальных IP-адресов интерфейса WireGuard. При наличии нескольких адресов выбирается автоматически в зависимости от пира.\n\nЗначение по умолчанию — `[\"10.0.0.1\", \"fd59:7153:2388:b5fd:0000:0000:0000:0001\"]`.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "noKernelTun": {
+              "type": "boolean"
+            },
+            "mtu": {
+              "type": "integer"
+            },
+            "peers": {
+              "description": "Список удалённых пиров WireGuard для подключения.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/PeersObject"
+              }
+            },
+            "remoteDNS": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "wireguard",
+          "x-protocols": ["wireguard"]
+        }
+      ]
+    },
+    "ResponseObject": {
+      "description": "```json\n{\n  \"type\": \"none\"\n}\n```",
+      "properties": {
+        "type": {
+          "enum": ["http", "none"]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "FirewallRuleObject": {
+      "properties": {
+        "action": {
+          "description": "Определяет действие при совпадении правила.\n\n- `allow`: разрешить цель.\n- `block`: заблокировать цель.",
+          "enum": ["allow", "block"]
+        },
+        "network": {
+          "description": "Сопоставляет тип сети. Правило вступает в силу, если тип соединения соответствует указанному. Также можно указать массив строк, например `[\"tcp\", \"udp\"]`. Если опущено, совпадают все сети.",
+          "enum": ["tcp", "udp", "tcp,udp"]
+        },
+        "port": {
+          "description": "Диапазон портов назначения. Синтаксис совпадает с [`port` в правилах маршрутизации](../routing.md#ruleobject). Если опущено, совпадают все порты.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "ip": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "delay": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "logLevel": {
+          "description": "Уровень журналирования блокировок по этому правилу. По умолчанию `info`. Значение `none` отключает эти сообщения.",
+          "enum": ["none", "debug", "info", "warning", "error"]
+        },
+        "reply": {
+          "description": "Однократный ответ клиенту при блокировке соединения. По умолчанию ответ не отправляется. После отправки непустого ответа Freedom ждёт ещё одну секунду перед отсчётом `delay`.",
+          "$ref": "#/definitions/ReplyObject"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ReplyObject": {
+      "description": "```json\n{\n  \"type\": \"custom\",\n  \"customResponseData\": \"\"\n}\n```",
+      "properties": {
+        "type": {
+          "description": "- `none` (по умолчанию) не отправляет ответ.\n- `http` возвращает HTTP 403 Forbidden.\n- `custom` отправляет байты, полученные при декодировании `customResponseData`.",
+          "enum": ["none", "http", "custom"]
+        },
+        "customResponseData": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Multiplex": {
+      "properties": {
+        "maxInnerConns": {
+          "description": "Максимальное число одновременно активных потоков на одно базовое соединение. Когда все базовые соединения достигают этого лимита, Xray открывает новое соединение. Значение по умолчанию `0` отключает Mux.",
+          "type": "number"
+        },
+        "maxReuseTimes": {
+          "description": "Максимальное число повторных использований каждого базового соединения. По достижении лимита Xray перестаёт использовать это соединение для новых потоков. По умолчанию `1024`.",
+          "type": "number"
+        },
+        "xudpMaxInnerConns": {
+          "type": "number"
+        },
+        "xudpMaxReuseTimes": {
+          "description": "Аналог `maxReuseTimes` для выделенного пула XUDP.",
+          "type": "number"
+        },
+        "xudpProxyUDP443": {
+          "enum": ["reject", "allow", "skip"]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "StatsObject": {
+      "properties": {},
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "FakeDNSObject": {
+      "properties": {
+        "ipPool": {
+          "description": "FakeDNS будет использовать этот блок IP-адресов для выделения адресов.",
+          "type": "string"
+        },
+        "poolSize": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "MetricsObject": {
+      "description": "`MetricsObject` соответствует элементу `metrics` в файле конфигурации.\n\n```json\n{\n  \"metrics\": {\n    \"tag\": \"Metrics\",\n    \"listen\": \"127.0.0.1:11111\"\n  }\n}\n```",
+      "properties": {
+        "tag": {
+          "description": "Тег исходящего прокси для метрик. Настроив входящее соединение AnyDoor и маршрутизацию AnyDoor на этот исходящий прокси, вы сможете получить доступ к метрикам через AnyDoor.",
+          "type": "string"
+        },
+        "listen": {
+          "description": "Более простой способ — просто прослушивать указанный адрес и порт для предоставления сервиса.\n\nЕсли при установке этого поля `tag` пустой, он автоматически устанавливается в `Metrics`. Если оба поля не заданы, ядро не запустится.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ObservatoryObject": {
+      "properties": {
+        "subjectSelector": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "probeUrl": {
+          "description": "URL-адрес, используемый для проверки состояния подключения исходящего прокси.",
+          "type": "string"
+        },
+        "probeInterval": {
+          "type": "string"
+        },
+        "enableConcurrency": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "BurstObservatoryObject": {
+      "description": "`BurstObservatoryObject` соответствует элементу `burstObservatory` в файле конфигурации.\n\n```json\n{\n  \"burstObservatory\": {\n    \"subjectSelector\": [\"outbound\"],\n    \"pingConfig\": {}\n  }\n}\n```",
+      "properties": {
+        "subjectSelector": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pingConfig": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "GeodataObject": {
+      "properties": {
+        "cron": {
+          "type": "string"
+        },
+        "outbound": {
+          "description": "`tag` исходящего прокси, используемого при загрузке файлов geodata. Если не указано, загрузка идет через модуль маршрутизации.",
+          "type": "string"
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AssetObject"
+          }
+        },
+        "core": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          },
+          "required": ["url", "sha256"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "AssetObject": {
+      "description": "```json\n{\n  \"url\": \"https://github.com/XTLS/Xray-rules-dat/releases/latest/download/geoip-lite.dat.gz\",\n  \"file\": \"geoip.dat\"\n}\n```",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ReverseObject": {
+      "properties": {
+        "bridges": {
+          "description": "Массив, каждый элемент которого представляет собой `bridge`. Конфигурация каждого `bridge` является [BridgeObject](#bridgeobject).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BridgeObject"
+          }
+        },
+        "portals": {
+          "description": "Массив, каждый элемент которого представляет собой `portal`. Конфигурация каждого `portal` является [PortalObject](#bridgeobject).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PortalObject"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "BridgeObject": {
+      "description": "```json\n{\n  \"tag\": \"bridge\",\n  \"domain\": \"reverse-proxy.xray.internal\"\n}\n```",
+      "properties": {
+        "tag": {
+          "description": "Все соединения, исходящие от `bridge`, будут иметь эту метку. Ее можно использовать для идентификации в [конфигурации маршрутизации](./routing.md) с помощью `inboundTag`.",
+          "type": "string"
+        },
+        "domain": {
+          "description": "Указывает домен, который `bridge` будет использовать для установления соединения с `portal`.\nЭтот домен используется только для связи между `bridge` и `portal` и не обязательно должен существовать.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "PortalObject": {
+      "description": "```json\n{\n  \"tag\": \"portal\",\n  \"domain\": \"reverse-proxy.xray.internal\"\n}\n```",
+      "properties": {
+        "tag": {
+          "description": "Метка `portal`. Используется в [конфигурации маршрутизации](./routing.md) с `outboundTag` для перенаправления трафика на этот `portal`.",
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "LogLevel": {
+      "enum": ["debug", "info", "warning", "error", "none"],
+      "x-ignoreCase": true
+    }
+  }
+}
