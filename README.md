@@ -69,9 +69,11 @@ types, enum, const and anyOf. `x-protocols` selects a settings branch and
 fields even where Go would ignore them. Some settings are open objects.
 The checker cannot verify external files, certificates or geodata.
 
-Edit the schema directly and keep semantic rules in `src/lib.rs`. When changing
-`xray-version.txt`, update the Linux x64 archive checksum in
-`.github/workflows/ci.yml`. CI compares the shared cases in `tests/validator.rs`
+Edit the schema directly and keep semantic rules in `src/lib.rs`.
+[`xray-version.json`](xray-version.json) pins the GitHub repository, release
+tag, Linux x64 archive and its SHA-256 checksum. Update the tag and checksum
+together. `XrayGetVersion()` omits the tag's leading `v`.
+CI verifies the archive before extraction and compares the shared cases in `tests/validator.rs`
 with the official executable using `xray run -test`. To run this locally,
 use `XRAY_BIN=/path/to/xray just test` with the matching `geoip.dat` beside
 the executable. Without that variable the tests run entirely offline.

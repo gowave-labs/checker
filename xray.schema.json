@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$comment": "Adapted from XTLS/Xray-docs-next by its contributors (https://github.com/XTLS/Xray-docs-next), CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/. Edited for Xray-core 26.11.9.",
+  "$comment": "Adapted from XTLS/Xray-docs-next by its contributors (https://github.com/XTLS/Xray-docs-next), CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/. The target Xray-core release is pinned in xray-version.json.",
   "$ref": "#/definitions/Config",
   "definitions": {
     "Config": {

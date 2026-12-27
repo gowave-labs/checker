@@ -122,12 +122,8 @@ mod browser {
     #[wasm_bindgen_test]
     async fn distribution() {
         init().await;
-        assert_eq!(
-            version(),
-            include_str!("../xray-version.txt")
-                .trim()
-                .trim_start_matches('v')
-        );
+        let release: Value = serde_json::from_str(include_str!("../xray-version.json")).unwrap();
+        assert_eq!(release["version"], format!("v{}", version()));
         assert_eq!(schema(), include_str!("../xray.schema.json"));
         assert_eq!(schema(), include_str!("../dist/xray.schema.json"));
     }

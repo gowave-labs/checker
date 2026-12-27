@@ -13,9 +13,12 @@ pub fn schema() -> String {
 
 #[wasm_bindgen(js_name = XrayGetVersion)]
 pub fn version() -> String {
-    include_str!("../xray-version.txt")
-        .trim()
-        .trim_start_matches('v')
+    let release: Value = serde_json::from_str(include_str!("../xray-version.json"))
+        .expect("invalid xray-version.json");
+    release["version"]
+        .as_str()
+        .and_then(|tag| tag.strip_prefix('v'))
+        .expect("expected an Xray release tag starting with v")
         .into()
 }
 
