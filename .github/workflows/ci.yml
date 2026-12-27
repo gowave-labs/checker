@@ -5,13 +5,14 @@ on:
     branches: ["**"]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.workflow == 'CI' }}
 
 jobs:
   checker:
@@ -23,6 +24,8 @@ jobs:
           just-version: "1.59.0"
       - name: Install build tools
         run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup override set 1.100.1
           rustup target add wasm32-unknown-unknown
           rustup component add clippy rustfmt
           version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"$/\1/p' Cargo.toml)
@@ -40,6 +43,11 @@ jobs:
       - name: Build, check and compare with Xray
         timeout-minutes: 10
         run: CHROMEDRIVER="$(command -v chromedriver)" XRAY_BIN="$RUNNER_TEMP/reference/xray" just check test
+      - name: Prepare verified browser assets
+        working-directory: dist
+        run: |
+          cp ../LICENSE ../NOTICE ../xray-version.json .
+          sha256sum checker.js checker_bg.wasm checker.d.ts checker_bg.wasm.d.ts xray.schema.json xray-version.json LICENSE NOTICE > SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
           name: gowave-checker

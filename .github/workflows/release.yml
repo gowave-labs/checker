@@ -1,0 +1,55 @@
+name: Release Gowave Checker
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate release tag
+        run: |
+          number='(0|[1-9][0-9]*)'
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v$number\.$number\.$number$ ]]; then
+            echo '::error::Expected a stable version like v1.0.0.'
+            exit 1
+          fi
+
+  ci:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: gowave-checker
+      - name: Verify checksums
+        run: sha256sum -c SHA256SUMS
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            checker.js
+            checker_bg.wasm
+            checker.d.ts
+            checker_bg.wasm.d.ts
+            xray.schema.json
+            xray-version.json
+            LICENSE
+            NOTICE
+            SHA256SUMS
